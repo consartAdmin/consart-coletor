@@ -41,11 +41,44 @@ class _ProdutoPageState extends State<ProdutoPage> {
   String? _lotId;
   bool _busy = false;
 
+  // Estoque por localização (Fase 3): a contagem fica no local escolhido.
+  bool _byLocation = false;
+  String? _locBalance;
+
   @override
   void initState() {
     super.initState();
     _applyProduct(_product);
     _loadLocations();
+    _api.stockByLocationOn().then((on) {
+      if (!mounted) return;
+      setState(() => _byLocation = on);
+      _refreshLocBalance();
+    });
+  }
+
+  LocationOption? get _selectedLocation {
+    for (final l in _locations) {
+      if (l.id == _locationId) return l;
+    }
+    return null;
+  }
+
+  Future<void> _refreshLocBalance() async {
+    final bc = _selectedLocation?.barcode;
+    if (!_byLocation || bc == null || bc.isEmpty) {
+      if (mounted) setState(() => _locBalance = null);
+      return;
+    }
+    try {
+      final q = await _api.qtyAtLocation(_product.productCode, bc,
+          lotId: _lotId);
+      if (!mounted) return;
+      setState(() => _locBalance =
+          'Saldo neste local${_lotId != null ? ' (lote)' : ''}: ${formatQty(q)}');
+    } catch (_) {
+      if (mounted) setState(() => _locBalance = null);
+    }
   }
 
   @override
@@ -59,7 +92,8 @@ class _ProdutoPageState extends State<ProdutoPage> {
 
   void _applyProduct(Product p) {
     _product = p;
-    _locationId = p.locationId;
+    // O seletor lista etiquetas LOC- (locationsBarCode); p.locationId é da
+    // localização do produto (outra tabela), então não pré-seleciona.
     final scanned = _unitForBarcode(p, widget.scannedCode);
     final std = p.units.where((u) => u.standard);
     _unitId = scanned?.id ??
@@ -160,6 +194,7 @@ class _ProdutoPageState extends State<ProdutoPage> {
         _locationId = loc.id;
         _locationInput.clear();
       });
+      _refreshLocBalance();
       _snack('Localização: ${loc.label}');
       _qtyFocus.requestFocus();
     });
@@ -542,10 +577,8 @@ class _ProdutoPageState extends State<ProdutoPage> {
         break;
       }
     }
-    LocationOption? loc;
-    for (final l in _locations) {
-      if (l.id == _locationId) loc = l;
-    }
+    final loc = _selectedLocation;
+    final hasLabel = (loc?.barcode ?? '').isNotEmpty;
 
     final payload = <String, dynamic>{
       'product_code': _product.productCode,
@@ -555,8 +588,9 @@ class _ProdutoPageState extends State<ProdutoPage> {
       'product_unit_id': unit?.productUnitId,
       'unit': unit?.unit ?? 'UN',
       'fator': unit?.factor ?? 1,
-      'product_location_id': _locationId ?? _product.locationId,
-      'location_barcode_id': _locationId ?? _product.locationId,
+      // Sem etiqueta escolhida, conta na localização atual do produto.
+      'product_location_id': hasLabel ? null : _product.locationId,
+      'location_barcode_id': loc?.id,
       'location': loc?.label ??
           (_product.locationLabel.isEmpty ? null : _product.locationLabel),
       'location_barcode': loc?.barcode,
@@ -642,8 +676,17 @@ class _ProdutoPageState extends State<ProdutoPage> {
                           child: Text(l.label, overflow: TextOverflow.ellipsis),
                         ))
                     .toList(),
-                onChanged: (v) => setState(() => _locationId = v),
+                onChanged: (v) {
+                  setState(() => _locationId = v);
+                  _refreshLocBalance();
+                },
               ),
+              if (_locBalance != null) ...[
+                const SizedBox(height: 6),
+                Text('$_locBalance · a contagem fica neste local',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.primary)),
+              ],
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
@@ -699,7 +742,10 @@ class _ProdutoPageState extends State<ProdutoPage> {
                         child: Text(l.label, overflow: TextOverflow.ellipsis),
                       )),
                 ],
-                onChanged: (v) => setState(() => _lotId = v),
+                onChanged: (v) {
+                  setState(() => _lotId = v);
+                  _refreshLocBalance();
+                },
               ),
               Align(
                 alignment: Alignment.centerLeft,
