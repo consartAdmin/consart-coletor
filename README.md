@@ -12,6 +12,7 @@ Usa as mesmas APIs do módulo web:
 | Gravar localização do produto | `PUT /api/products-mobile/:product_code/location` |
 | Criar lote | `POST /api/productsStockLots` |
 | Salvar contagem | `POST /api/inventories/:id/items` |
+| Transferir entre locais (só com `STOCK_BY_LOCATION` ligada) | `GET /api/products-stock-locations/status`, `/location/:barcode`, `/product/:code`, `/product/:code/at-location`, `POST /transfer` |
 
 ## Rodar
 

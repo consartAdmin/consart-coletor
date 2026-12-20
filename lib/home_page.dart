@@ -7,6 +7,7 @@ import 'login_page.dart';
 import 'models.dart';
 import 'produto_page.dart';
 import 'scanner_page.dart';
+import 'transfer_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -26,6 +27,7 @@ class _HomePageState extends State<HomePage> {
   bool _searching = false;
   bool _continuous = true;
   int _savedCount = 0;
+  bool _transferOn = false; // funcionalidade STOCK_BY_LOCATION ligada no ERP
 
   // Leitor de código de barras (bipe) que funciona como teclado: guarda as
   // teclas que chegam em sequência rápida e usa o código inteiro no Enter,
@@ -38,6 +40,18 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _loadInventories();
+    _checkTransfer();
+  }
+
+  Future<void> _checkTransfer() async {
+    final on = await _api.stockByLocationOn();
+    if (mounted && on != _transferOn) setState(() => _transferOn = on);
+  }
+
+  Future<void> _openTransfer() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const TransferPage()),
+    );
   }
 
   @override
@@ -284,6 +298,12 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: const Text('Inventário Mobile'),
         actions: [
+          if (_transferOn)
+            IconButton(
+              tooltip: 'Transferir entre locais',
+              icon: const Icon(Icons.swap_horiz),
+              onPressed: _openTransfer,
+            ),
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'logout') _logout();
@@ -408,6 +428,17 @@ class _HomePageState extends State<HomePage> {
               value: _continuous,
               onChanged: (v) => setState(() => _continuous = v),
             ),
+            if (_transferOn)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52)),
+                  onPressed: _openTransfer,
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Transferir entre locais'),
+                ),
+              ),
             if (_savedCount > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
