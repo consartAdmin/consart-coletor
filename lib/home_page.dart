@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'access_page.dart';
 import 'api_service.dart';
 import 'inventories_page.dart';
 import 'login_page.dart';
@@ -46,6 +47,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _checkTransfer() async {
     final on = await _api.stockByLocationOn();
     if (mounted && on != _transferOn) setState(() => _transferOn = on);
+  }
+
+  /// Configurar acesso. Se a empresa ou o endereço mudou, volta ao login.
+  Future<void> _openAccess() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const AccessPage()),
+    );
+    if (changed == true && mounted && !_api.isLoggedIn) _logout();
   }
 
   Future<void> _openTransfer() async {
@@ -307,12 +316,15 @@ class _HomePageState extends State<HomePage> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'logout') _logout();
+              if (v == 'access') _openAccess();
             },
             itemBuilder: (_) => [
               PopupMenuItem(
                 enabled: false,
                 child: Text(_api.userName ?? ''),
               ),
+              const PopupMenuItem(
+                  value: 'access', child: Text('Configurar acesso')),
               const PopupMenuItem(value: 'logout', child: Text('Sair')),
             ],
           ),

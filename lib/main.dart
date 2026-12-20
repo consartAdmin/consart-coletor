@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import 'access_service.dart';
 
 import 'api_service.dart';
 import 'home_page.dart';
@@ -7,6 +11,10 @@ import 'login_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiService.instance.load();
+  await AccessService.instance.load();
+  // Confere a chave na Consart sem segurar a abertura. Chave revogada: a sessão
+  // cai e a próxima chamada ao ERP leva o usuário de volta ao login.
+  unawaited(AccessService.instance.recheck());
   runApp(const ColetorApp());
 }
 
