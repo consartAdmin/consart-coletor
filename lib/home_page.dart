@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'access_page.dart';
+import 'access_service.dart';
 import 'api_service.dart';
 import 'inventories_page.dart';
 import 'login_page.dart';
 import 'models.dart';
+import 'not_released_page.dart';
 import 'produto_page.dart';
 import 'scanner_page.dart';
 import 'transfer_page.dart';
@@ -205,6 +207,7 @@ class _HomePageState extends State<HomePage> {
       _scanBuffer.clear();
     }
     _lastScanKey = now;
+    if (!AccessService.instance.allows('inventario')) return false;
     final key = e.logicalKey;
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
@@ -302,12 +305,25 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // As liberações chegam da Consart depois que a tela abre (recheck).
+    return ListenableBuilder(
+      listenable: AccessService.instance,
+      builder: (context, _) => AccessService.instance.released
+          ? _buildHome(context)
+          : const NotReleasedPage(),
+    );
+  }
+
+  Widget _buildHome(BuildContext context) {
     final theme = Theme.of(context);
+    final access = AccessService.instance;
+    final canCount = access.allows('inventario');
+    final canTransfer = _transferOn && access.allows('transferencia');
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventário Mobile'),
         actions: [
-          if (_transferOn)
+          if (canTransfer)
             IconButton(
               tooltip: 'Transferir entre locais',
               icon: const Icon(Icons.swap_horiz),
@@ -334,6 +350,17 @@ class _HomePageState extends State<HomePage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (!canCount)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'A contagem de inventário não está liberada para sua empresa. Fale com a Consart.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            if (canCount) ...[
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -440,7 +467,8 @@ class _HomePageState extends State<HomePage> {
               value: _continuous,
               onChanged: (v) => setState(() => _continuous = v),
             ),
-            if (_transferOn)
+            ],
+            if (canTransfer)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: FilledButton.tonalIcon(
