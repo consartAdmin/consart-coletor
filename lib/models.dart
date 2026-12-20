@@ -307,3 +307,65 @@ class UnitOption {
       ? unit
       : '$unit — $description';
 }
+
+/// Endereço lido de uma etiqueta LOC- (/api/products-stock-locations/location).
+class StockPlace {
+  final String barcode;
+  final String label;
+
+  StockPlace({required this.barcode, required this.label});
+
+  factory StockPlace.fromJson(Map<String, dynamic> j) {
+    final barcode = _str(j['barcode']);
+    final label = _str(j['label']);
+    return StockPlace(
+        barcode: barcode, label: label.isEmpty ? barcode : label);
+  }
+}
+
+/// Saldo de um produto/lote num local (productsStockLocations).
+class StockLocationRow {
+  final String id;
+  final String locationLabel;
+  final String lotCode;
+  final String gradeName;
+  final String? expiresAt;
+  final double qty;
+
+  StockLocationRow({
+    required this.id,
+    required this.locationLabel,
+    required this.lotCode,
+    required this.gradeName,
+    required this.expiresAt,
+    required this.qty,
+  });
+
+  factory StockLocationRow.fromJson(Map<String, dynamic> j,
+      {String? fallbackLabel}) {
+    final exp = _str(j['expires_at']);
+    final label = _str(j['location_label']);
+    return StockLocationRow(
+      id: _str(j['stock_location_id']),
+      locationLabel: label.isNotEmpty ? label : (fallbackLabel ?? ''),
+      lotCode: _str(j['lot_code']),
+      gradeName: _str(j['grade_name']),
+      expiresAt: exp.isEmpty ? null : exp,
+      qty: _num(j['qty_on_hand']),
+    );
+  }
+
+  String get expiresBR {
+    final e = expiresAt;
+    if (e == null || e.length < 10) return '';
+    return '${e.substring(8, 10)}/${e.substring(5, 7)}/${e.substring(0, 4)}';
+  }
+
+  String describe({bool withLocation = true}) => [
+        if (withLocation && locationLabel.isNotEmpty) locationLabel,
+        if (gradeName.isNotEmpty) 'Grade $gradeName',
+        lotCode.isNotEmpty ? 'Lote $lotCode' : 'Sem lote',
+        if (expiresBR.isNotEmpty) 'vence $expiresBR',
+        '${formatQty(qty)} un.',
+      ].join(' · ');
+}

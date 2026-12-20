@@ -382,4 +382,70 @@ class ApiService {
           'product_location_id': locationId,
         },
       );
+
+  // ── Estoque por localização (funcionalidade STOCK_BY_LOCATION) ───────
+  /// true se o ERP está com o saldo por localização ligado.
+  Future<bool> stockByLocationOn() async {
+    try {
+      final json = await _send('GET', '/api/products-stock-locations/status');
+      return json['on'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Etiqueta LOC- → endereço. null se não existe.
+  Future<StockPlace?> stockPlaceByBarcode(String barcode) async {
+    final json = await _send(
+      'GET',
+      '/api/products-stock-locations/location/${Uri.encodeComponent(barcode.trim())}',
+      allow404: true,
+    );
+    final loc = json['location'];
+    if (loc is! Map) return null;
+    return StockPlace.fromJson(loc.cast<String, dynamic>());
+  }
+
+  /// Saldos do produto: só no local da etiqueta (origem) ou em todos.
+  Future<List<StockLocationRow>> productStockRows(String productCode,
+      {StockPlace? at}) async {
+    final code = Uri.encodeComponent(productCode);
+    final json = at == null
+        ? await _send('GET', '/api/products-stock-locations/product/$code')
+        : await _send('GET',
+            '/api/products-stock-locations/product/$code/at-location',
+            query: {'barcode': at.barcode});
+    final rows = (json['rows'] as List?) ?? const [];
+    return rows
+        .whereType<Map>()
+        .map((e) => StockLocationRow.fromJson(e.cast<String, dynamic>(),
+            fallbackLabel: at?.label))
+        .toList();
+  }
+
+  /// Transfere [qty] do saldo [stockLocationId] para a etiqueta [toBarcode].
+  /// Devolve o texto "origem → destino".
+  Future<String> transferStock({
+    required String stockLocationId,
+    required double qty,
+    required String toBarcode,
+    String reason = '',
+  }) async {
+    final json = await _send('POST', '/api/products-stock-locations/transfer',
+        body: {
+          'origin': 'app',
+          'user_name': userName ?? '',
+          'items': [
+            {'stock_location_id': int.tryParse(stockLocationId), 'qty': qty}
+          ],
+          'to': {'location_barcode': toBarcode},
+          'reason': reason.trim(),
+        });
+    final list = json['transferred'];
+    if (list is List && list.isNotEmpty && list.first is Map) {
+      final t = (list.first as Map);
+      return '${t['from']} → ${t['to']}';
+    }
+    return 'Transferido.';
+  }
 }
