@@ -59,6 +59,18 @@ class ApiService {
     await p.remove(_kUserName);
   }
 
+  /// Troca o endereço do ERP (Configurar acesso). Se mudou, sai da sessão,
+  /// porque o login de um ERP não vale no outro.
+  Future<void> setServer(String url) async {
+    final u = normalizeServer(url);
+    if (u.isEmpty) return;
+    final changed = u != serverUrl;
+    serverUrl = u;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kServer, u);
+    if (changed) await logout();
+  }
+
   static String normalizeServer(String url) {
     var u = url.trim();
     if (u.isEmpty) return u;

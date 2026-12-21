@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'access_page.dart';
+import 'access_service.dart';
 import 'api_service.dart';
 import 'home_page.dart';
 
@@ -13,7 +15,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _api = ApiService.instance;
   final _form = GlobalKey<FormState>();
-  late final _server = TextEditingController(text: _api.serverUrl);
+  final _access = AccessService.instance;
   final _login = TextEditingController();
   final _password = TextEditingController();
   bool _loading = false;
@@ -22,7 +24,6 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
-    _server.dispose();
     _login.dispose();
     _password.dispose();
     super.dispose();
@@ -35,7 +36,7 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      await _api.login(_server.text, _login.text, _password.text);
+      await _api.login(_api.serverUrl, _login.text, _password.text);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const HomePage()),
@@ -47,10 +48,27 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _openAccess() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const AccessPage()),
+    );
+    if (mounted) setState(() => _error = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: 'Configurar acesso',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _openAccess,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -72,20 +90,14 @@ class _LoginPageState extends State<LoginPage> {
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 32),
-                    TextFormField(
-                      controller: _server,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Servidor',
-                        hintText: 'https://erp.suaempresa.com.br',
-                        prefixIcon: Icon(Icons.dns_outlined),
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Informe o servidor'
-                          : null,
+                    Text(
+                      _access.hasKey
+                          ? 'Conectado a ${_access.companyName ?? ''}'
+                          : _api.serverUrl,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _login,
                       autocorrect: false,

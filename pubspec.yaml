@@ -1,7 +1,7 @@
 name: consart_coletor
 description: Coletor de inventário CONSART (Inventário Mobile).
 publish_to: 'none'
-version: 1.1.1+1
+version: 1.2.0+1
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
