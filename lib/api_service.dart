@@ -418,6 +418,22 @@ class ApiService {
     return StockPlace.fromJson(loc.cast<String, dynamic>());
   }
 
+  /// Saldo do produto no local da etiqueta [barcode] (Fase 3: contagem por
+  /// local). Com [lotId], só daquele lote.
+  Future<double> qtyAtLocation(String productCode, String barcode,
+      {String? lotId}) async {
+    final json = await _send('GET',
+        '/api/products-stock-locations/product/${Uri.encodeComponent(productCode)}/at-location',
+        query: {'barcode': barcode});
+    final rows = (json['rows'] as List?) ?? const [];
+    var total = 0.0;
+    for (final r in rows.whereType<Map>()) {
+      if (lotId != null && '${r['lot_id']}' != lotId) continue;
+      total += double.tryParse('${r['qty_on_hand'] ?? 0}') ?? 0;
+    }
+    return total;
+  }
+
   /// Saldos do produto: só no local da etiqueta (origem) ou em todos.
   Future<List<StockLocationRow>> productStockRows(String productCode,
       {StockPlace? at}) async {
