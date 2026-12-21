@@ -434,14 +434,25 @@ class ApiService {
     return total;
   }
 
+  /// Localizações que o produto já tem, com o saldo (principal primeiro).
+  Future<List<ProductPlace>> productPlaces(String productCode) async {
+    final json = await _send('GET',
+        '/api/products-stock-locations/product/${Uri.encodeComponent(productCode)}/destinations');
+    final rows = (json['rows'] as List?) ?? const [];
+    return rows
+        .whereType<Map>()
+        .map((e) => ProductPlace.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
   /// Saldos do produto: só no local da etiqueta (origem) ou em todos.
   Future<List<StockLocationRow>> productStockRows(String productCode,
       {StockPlace? at}) async {
     final code = Uri.encodeComponent(productCode);
     final json = at == null
         ? await _send('GET', '/api/products-stock-locations/product/$code')
-        : await _send('GET',
-            '/api/products-stock-locations/product/$code/at-location',
+        : await _send(
+            'GET', '/api/products-stock-locations/product/$code/at-location',
             query: {'barcode': at.barcode});
     final rows = (json['rows'] as List?) ?? const [];
     return rows
@@ -459,16 +470,16 @@ class ApiService {
     required String toBarcode,
     String reason = '',
   }) async {
-    final json = await _send('POST', '/api/products-stock-locations/transfer',
-        body: {
-          'origin': 'app',
-          'user_name': userName ?? '',
-          'items': [
-            {'stock_location_id': int.tryParse(stockLocationId), 'qty': qty}
-          ],
-          'to': {'location_barcode': toBarcode},
-          'reason': reason.trim(),
-        });
+    final json =
+        await _send('POST', '/api/products-stock-locations/transfer', body: {
+      'origin': 'app',
+      'user_name': userName ?? '',
+      'items': [
+        {'stock_location_id': int.tryParse(stockLocationId), 'qty': qty}
+      ],
+      'to': {'location_barcode': toBarcode},
+      'reason': reason.trim(),
+    });
     final list = json['transferred'];
     if (list is List && list.isNotEmpty && list.first is Map) {
       final t = (list.first as Map);

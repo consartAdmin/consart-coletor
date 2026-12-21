@@ -10,6 +10,7 @@ import 'models.dart';
 import 'not_released_page.dart';
 import 'produto_page.dart';
 import 'scanner_page.dart';
+import 'locations_page.dart';
 import 'transfer_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -57,6 +58,12 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(builder: (_) => const AccessPage()),
     );
     if (changed == true && mounted && !_api.isLoggedIn) _logout();
+  }
+
+  Future<void> _openLocations() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const LocationsPage()),
+    );
   }
 
   Future<void> _openTransfer() async {
@@ -361,112 +368,122 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             if (canCount) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Inventário', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            key: ValueKey(
-                                'inv-$_inventoryId-${_inventories.length}'),
-                            isExpanded: true,
-                            initialValue: _inventoryId,
-                            hint: Text(_loadingInventories
-                                ? 'Carregando...'
-                                : 'Nenhum inventário aberto'),
-                            items: _inventories
-                                .map((i) => DropdownMenuItem(
-                                      value: i.id,
-                                      child: Text(i.label,
-                                          overflow: TextOverflow.ellipsis),
-                                    ))
-                                .toList(),
-                            onChanged: (v) {
-                              setState(() => _inventoryId = v);
-                              _api.rememberInventory(v);
-                            },
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Inventário', style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              key: ValueKey(
+                                  'inv-$_inventoryId-${_inventories.length}'),
+                              isExpanded: true,
+                              initialValue: _inventoryId,
+                              hint: Text(_loadingInventories
+                                  ? 'Carregando...'
+                                  : 'Nenhum inventário aberto'),
+                              items: _inventories
+                                  .map((i) => DropdownMenuItem(
+                                        value: i.id,
+                                        child: Text(i.label,
+                                            overflow: TextOverflow.ellipsis),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                setState(() => _inventoryId = v);
+                                _api.rememberInventory(v);
+                              },
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: 'Recarregar',
-                          onPressed:
-                              _loadingInventories ? null : _loadInventories,
-                          icon: const Icon(Icons.refresh),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _openInventories,
-                            icon: const Icon(Icons.list_alt),
-                            label: const Text('Ver inventários'),
+                          IconButton(
+                            tooltip: 'Recarregar',
+                            onPressed:
+                                _loadingInventories ? null : _loadInventories,
+                            icon: const Icon(Icons.refresh),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _createInventory,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Novo inventário'),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _openInventories,
+                              icon: const Icon(Icons.list_alt),
+                              label: const Text('Ver inventários'),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _createInventory,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Novo inventário'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(72),
-                  textStyle: theme.textTheme.titleMedium),
-              onPressed: _searching ? null : _scan,
-              icon: const Icon(Icons.qr_code_scanner, size: 32),
-              label: const Text('Ler código de barras'),
-            ),
-            const SizedBox(height: 16),
-            // Campo também recebe leitores físicos (coletores) que digitam + Enter.
-            TextField(
-              controller: _search,
-              focusNode: _searchFocus,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              onSubmitted: _onSearchSubmitted,
-              decoration: InputDecoration(
-                labelText: 'Barcode ou SKU do produto',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searching
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2)),
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.arrow_forward),
-                        onPressed: () => _lookup(_search.text),
-                      ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(72),
+                    textStyle: theme.textTheme.titleMedium),
+                onPressed: _searching ? null : _scan,
+                icon: const Icon(Icons.qr_code_scanner, size: 32),
+                label: const Text('Ler código de barras'),
               ),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Abrir câmera após salvar'),
-              subtitle: const Text('Agiliza a contagem em sequência'),
-              value: _continuous,
-              onChanged: (v) => setState(() => _continuous = v),
-            ),
+              if (_transferOn) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56)),
+                  onPressed: _openLocations,
+                  icon: const Icon(Icons.travel_explore),
+                  label: const Text('Consultar locais do produto'),
+                ),
+              ],
+              const SizedBox(height: 16),
+              // Campo também recebe leitores físicos (coletores) que digitam + Enter.
+              TextField(
+                controller: _search,
+                focusNode: _searchFocus,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onSubmitted: _onSearchSubmitted,
+                decoration: InputDecoration(
+                  labelText: 'Barcode ou SKU do produto',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searching
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                        )
+                      : IconButton(
+                          icon: const Icon(Icons.arrow_forward),
+                          onPressed: () => _lookup(_search.text),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Abrir câmera após salvar'),
+                subtitle: const Text('Agiliza a contagem em sequência'),
+                value: _continuous,
+                onChanged: (v) => setState(() => _continuous = v),
+              ),
             ],
             if (canTransfer)
               Padding(
