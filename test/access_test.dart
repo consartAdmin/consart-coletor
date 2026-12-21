@@ -43,4 +43,30 @@ void main() {
     expect(find.byType(AccessPage), findsOneWidget);
     expect(find.text('Ler QR Code'), findsOneWidget);
   });
+
+  test('coletor releases: inventory and transfer separately', () async {
+    final a = AccessService.instance;
+    expect(a.released, isTrue);
+    a.key = 'app_00000000000191_${'a' * 40}';
+    a.apps = {
+      'coletor': {
+        'enabled': true,
+        'modules': {'inventario': true, 'transferencia': false},
+      },
+    };
+    expect(a.released, isTrue);
+    expect(a.allows('inventario'), isTrue);
+    expect(a.allows('transferencia'), isFalse);
+    a.apps = {
+      'coletor': {
+        'enabled': true,
+        'modules': {'inventario': false, 'transferencia': false},
+      },
+    };
+    expect(a.released, isFalse);
+    a.apps = {'produtos': {'enabled': true}};
+    expect(a.released, isFalse);
+    a.key = null;
+    a.apps = null;
+  });
 }

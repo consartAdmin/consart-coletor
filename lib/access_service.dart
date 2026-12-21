@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +16,7 @@ enum AccessCheck { none, ok, offline, revoked }
 /// à API da Consart (POST /v1/apps/activate, cabeçalho x-app-key) qual é a empresa
 /// e o endereço do ERP dela, e passa a usar esse endereço. O login do ERP continua
 /// obrigatório. Sem chave, o app segue com o endereço que já usava.
-class AccessService {
+class AccessService extends ChangeNotifier {
   AccessService._();
   static final AccessService instance = AccessService._();
 
@@ -23,6 +24,10 @@ class AccessService {
   static const _kKey = 'access_key';
   static const _kCompany = 'access_company';
   static const _kLabel = 'access_label';
+  static const _kApps = 'access_apps';
+
+  /// Id deste aplicativo nas liberações da Consart (aba Aplicativos do painel).
+  static const appId = 'coletor';
 
   static final keyPattern = RegExp(r'^app_\d{14}_[0-9a-f]{40}$');
 
@@ -30,17 +35,61 @@ class AccessService {
   String? companyName;
   String? keyLabel;
 
+  /// Liberações da empresa, como a Consart mandou na última conferência
+  /// (`{"coletor": {"enabled": true, "modules": {"inventario": true, ...}}, ...}`).
+  /// Null: sem chave, ou API antiga que não manda liberações (tudo liberado).
+  Map<String, dynamic>? apps;
+
   bool get hasKey => key != null && key!.isNotEmpty;
+
+  Map<String, dynamic>? get _mine =>
+      apps?[appId] is Map ? Map<String, dynamic>.from(apps![appId]) : null;
+
+  /// O aplicativo está liberado para a empresa (com pelo menos um módulo).
+  bool get released {
+    if (!hasKey || apps == null) return true;
+    final mine = _mine;
+    return mine != null &&
+        mine['enabled'] == true &&
+        (allows('inventario') || allows('transferencia'));
+  }
+
+  /// Módulo liberado: inventario, transferencia.
+  bool allows(String module) {
+    if (!hasKey || apps == null) return true;
+    final mine = _mine;
+    if (mine == null || mine['enabled'] != true) return false;
+    final modules = mine['modules'];
+    return modules is Map && modules[module] == true;
+  }
+
+  Future<void> _saveApps(Map<String, dynamic>? value) async {
+    apps = value;
+    final p = await SharedPreferences.getInstance();
+    if (value == null) {
+      await p.remove(_kApps);
+    } else {
+      await p.setString(_kApps, jsonEncode(value));
+    }
+    notifyListeners();
+  }
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     key = p.getString(_kKey);
     companyName = p.getString(_kCompany);
     keyLabel = p.getString(_kLabel);
+    try {
+      final raw = p.getString(_kApps);
+      final d = raw == null ? null : jsonDecode(raw);
+      apps = d is Map<String, dynamic> ? d : null;
+    } catch (_) {
+      apps = null;
+    }
   }
 
   /// Consulta a chave na API da Consart. Devolve (nome da empresa, rótulo, endereço do ERP).
-  Future<({String company, String label, String erpUrl})> _activate(
+  Future<({String company, String label, String erpUrl, Map<String, dynamic>? apps})> _activate(
       String k) async {
     http.Response res;
     try {
@@ -76,6 +125,9 @@ class AccessService {
       company: trade.isNotEmpty ? trade : '${company['name'] ?? ''}',
       label: label,
       erpUrl: ApiService.normalizeServer('${erp['url'] ?? ''}'),
+      apps: json['apps'] is Map<String, dynamic>
+          ? json['apps'] as Map<String, dynamic>
+          : null,
     );
   }
 
@@ -100,6 +152,7 @@ class AccessService {
     await p.setString(_kCompany, r.company);
     await p.setString(_kLabel, r.label);
     await ApiService.instance.setServer(r.erpUrl);
+    await _saveApps(r.apps);
   }
 
   /// Confere a chave guardada (na abertura do app). Sem internet, segue com o
@@ -113,6 +166,7 @@ class AccessService {
       final p = await SharedPreferences.getInstance();
       await p.setString(_kCompany, r.company);
       await p.setString(_kLabel, r.label);
+      await _saveApps(r.apps);
       // Se a Consart mudou o endereço do ERP, o app passa a usar o novo.
       if (r.erpUrl.isNotEmpty) await ApiService.instance.setServer(r.erpUrl);
       return AccessCheck.ok;
@@ -135,5 +189,8 @@ class AccessService {
     await p.remove(_kKey);
     await p.remove(_kCompany);
     await p.remove(_kLabel);
+    await p.remove(_kApps);
+    apps = null;
+    notifyListeners();
   }
 }
