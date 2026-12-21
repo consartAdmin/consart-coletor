@@ -45,6 +45,11 @@ class _ProdutoPageState extends State<ProdutoPage> {
   bool _byLocation = false;
   String? _locBalance;
 
+  // Locais que o produto já tem (escolha direta, sem etiqueta)
+  List<ProductPlace> _places = [];
+  String? _placeId;
+  int _locFieldKey = 0; // recria o campo de busca ao limpar
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +59,7 @@ class _ProdutoPageState extends State<ProdutoPage> {
       if (!mounted) return;
       setState(() => _byLocation = on);
       _refreshLocBalance();
+      if (on) _loadPlaces();
     });
   }
 
@@ -64,15 +70,56 @@ class _ProdutoPageState extends State<ProdutoPage> {
     return null;
   }
 
+  Future<void> _loadPlaces() async {
+    try {
+      final list = await _api.productPlaces(_product.productCode);
+      if (mounted) setState(() => _places = list);
+    } catch (_) {/* sem a lista, segue só com a busca */}
+  }
+
+  ProductPlace? get _selectedPlace {
+    for (final p in _places) {
+      if (p.id == _placeId) return p;
+    }
+    return null;
+  }
+
+  /// Local escolhido pela busca/etiqueta (limpa a escolha da lista do produto).
+  void _pickLocation(String? id) {
+    setState(() {
+      _locationId = id;
+      if (id != null) _placeId = null;
+    });
+    _refreshLocBalance();
+  }
+
+  /// Local escolhido entre os que o produto já tem (limpa a busca).
+  void _pickPlace(String? id) {
+    setState(() {
+      _placeId = id;
+      if (id != null) {
+        _locationId = null;
+        _locFieldKey++;
+      }
+    });
+    _refreshLocBalance();
+  }
+
   Future<void> _refreshLocBalance() async {
+    final place = _selectedPlace;
+    if (_byLocation && place != null) {
+      setState(
+          () => _locBalance = 'Saldo neste local: ${formatQty(place.qty)}');
+      return;
+    }
     final bc = _selectedLocation?.barcode;
     if (!_byLocation || bc == null || bc.isEmpty) {
       if (mounted) setState(() => _locBalance = null);
       return;
     }
     try {
-      final q = await _api.qtyAtLocation(_product.productCode, bc,
-          lotId: _lotId);
+      final q =
+          await _api.qtyAtLocation(_product.productCode, bc, lotId: _lotId);
       if (!mounted) return;
       setState(() => _locBalance =
           'Saldo neste local${_lotId != null ? ' (lote)' : ''}: ${formatQty(q)}');
@@ -192,6 +239,8 @@ class _ProdutoPageState extends State<ProdutoPage> {
           _locations = [..._locations, loc];
         }
         _locationId = loc.id;
+        _placeId = null;
+        _locFieldKey++;
         _locationInput.clear();
       });
       _refreshLocBalance();
@@ -579,6 +628,7 @@ class _ProdutoPageState extends State<ProdutoPage> {
     }
     final loc = _selectedLocation;
     final hasLabel = (loc?.barcode ?? '').isNotEmpty;
+    final place = _selectedPlace;
 
     final payload = <String, dynamic>{
       'product_code': _product.productCode,
@@ -589,11 +639,13 @@ class _ProdutoPageState extends State<ProdutoPage> {
       'unit': unit?.unit ?? 'UN',
       'fator': unit?.factor ?? 1,
       // Sem etiqueta escolhida, conta na localização atual do produto.
-      'product_location_id': hasLabel ? null : _product.locationId,
-      'location_barcode_id': loc?.id,
-      'location': loc?.label ??
+      'product_location_id':
+          place?.id ?? (hasLabel ? null : _product.locationId),
+      'location_barcode_id': place == null ? loc?.id : null,
+      'location': place?.label ??
+          loc?.label ??
           (_product.locationLabel.isEmpty ? null : _product.locationLabel),
-      'location_barcode': loc?.barcode,
+      'location_barcode': place == null ? loc?.barcode : null,
       'lot_id': _lotId,
       'notes': _notes.text.trim().isEmpty
           ? 'Contagem via app coletor'
@@ -663,24 +715,35 @@ class _ProdutoPageState extends State<ProdutoPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: ValueKey('loc-$_locationId-${_locations.length}'),
-                isExpanded: true,
-                initialValue: _locationId,
-                decoration:
-                    const InputDecoration(labelText: 'Localização da contagem'),
-                hint: const Text('Selecione uma localização'),
-                items: _locations
-                    .map((l) => DropdownMenuItem(
-                          value: l.id,
-                          child: Text(l.label, overflow: TextOverflow.ellipsis),
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  setState(() => _locationId = v);
-                  _refreshLocBalance();
-                },
+              _LocationSearchField(
+                key: ValueKey('locsearch-$_locFieldKey-${_locations.length}'),
+                locations: _locations,
+                initial: _selectedLocation,
+                onSelected: (l) => _pickLocation(l?.id),
               ),
+              if (_byLocation && _places.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('place-$_placeId-${_places.length}'),
+                  isExpanded: true,
+                  initialValue: _placeId,
+                  decoration: const InputDecoration(
+                    labelText: 'Locais deste produto',
+                    prefixIcon: Icon(Icons.inventory_2_outlined),
+                  ),
+                  hint: const Text('Escolher um local que o produto já tem'),
+                  items: _places
+                      .map((pl) => DropdownMenuItem(
+                            value: pl.id,
+                            child: Text(
+                              '${pl.isPrimary ? '★ ' : ''}${pl.label} — saldo ${formatQty(pl.qty)}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: _pickPlace,
+                ),
+              ],
               if (_locBalance != null) ...[
                 const SizedBox(height: 6),
                 Text('$_locBalance · a contagem fica neste local',
@@ -849,4 +912,65 @@ class _UnitForm {
     required this.barcode,
     required this.standard,
   });
+}
+
+/// "Localização da contagem": digite parte do nome (local, corredor,
+/// prateleira…) ou da etiqueta LOC- e escolha na lista.
+class _LocationSearchField extends StatelessWidget {
+  final List<LocationOption> locations;
+  final LocationOption? initial;
+  final ValueChanged<LocationOption?> onSelected;
+
+  const _LocationSearchField({
+    super.key,
+    required this.locations,
+    required this.initial,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Autocomplete<LocationOption>(
+      initialValue: TextEditingValue(text: initial?.label ?? ''),
+      displayStringForOption: (l) => l.label,
+      optionsBuilder: (value) {
+        final words = foldText(value.text.trim())
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .toList();
+        if (words.isEmpty) return locations.take(50);
+        return locations.where((l) {
+          final hay = foldText('${l.label} ${l.barcode}');
+          return words.every(hay.contains);
+        }).take(50);
+      },
+      onSelected: onSelected,
+      fieldViewBuilder: (context, controller, focus, onSubmit) =>
+          ValueListenableBuilder<TextEditingValue>(
+        valueListenable: controller,
+        builder: (context, _, __) => TextField(
+          controller: controller,
+          focusNode: focus,
+          onChanged: (t) {
+            if (t.isEmpty) onSelected(null);
+          },
+          decoration: InputDecoration(
+            labelText: 'Localização da contagem',
+            hintText: 'Digite para buscar (ex.: depósito corredor 2)',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: controller.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Limpar',
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      controller.clear();
+                      onSelected(null);
+                    },
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
 }

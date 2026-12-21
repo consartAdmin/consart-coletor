@@ -122,9 +122,8 @@ class ProductUnit {
 
   factory ProductUnit.fromJson(Map<String, dynamic> j, int index) {
     final factor = _num(j['factor'] ?? j['fator']);
-    final puId = _str(j['product_unit_id'] ??
-        j['productUnitId'] ??
-        j['product_unitId']);
+    final puId =
+        _str(j['product_unit_id'] ?? j['productUnitId'] ?? j['product_unitId']);
     final bcId = _str(j['barcode_id']);
     final bc = _str(j['barcode']);
     return ProductUnit(
@@ -318,8 +317,7 @@ class StockPlace {
   factory StockPlace.fromJson(Map<String, dynamic> j) {
     final barcode = _str(j['barcode']);
     final label = _str(j['label']);
-    return StockPlace(
-        barcode: barcode, label: label.isEmpty ? barcode : label);
+    return StockPlace(barcode: barcode, label: label.isEmpty ? barcode : label);
   }
 }
 
@@ -368,4 +366,37 @@ class StockLocationRow {
         if (expiresBR.isNotEmpty) 'vence $expiresBR',
         '${formatQty(qty)} un.',
       ].join(' · ');
+}
+
+/// Localização que o produto já tem (productsLocations), com o saldo nela.
+class ProductPlace {
+  final String id; // product_location_id
+  final String label;
+  final bool isPrimary;
+  final double qty;
+
+  ProductPlace(
+      {required this.id,
+      required this.label,
+      required this.isPrimary,
+      required this.qty});
+
+  factory ProductPlace.fromJson(Map<String, dynamic> j) => ProductPlace(
+        id: _str(j['product_location_id']),
+        label: _str(j['label']),
+        isPrimary: j['is_primary'] == true,
+        qty: _num(j['qty_on_hand']),
+      );
+}
+
+/// Busca sem acento e sem diferença de maiúsculas.
+String foldText(String s) {
+  const from = 'áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ';
+  const to = 'aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC';
+  final b = StringBuffer();
+  for (final ch in s.split('')) {
+    final i = from.indexOf(ch);
+    b.write(i >= 0 ? to[i] : ch);
+  }
+  return b.toString().toLowerCase();
 }
