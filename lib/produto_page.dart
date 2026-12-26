@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'access_service.dart';
 import 'api_service.dart';
 import 'models.dart';
 import 'scanner_page.dart';
@@ -149,8 +150,8 @@ class _ProdutoPageState extends State<ProdutoPage> {
             : (std.isNotEmpty ? std.first.id : p.units.first.id));
     // Mantém o lote escolhido se ainda existe; se o produto tem um lote só,
     // ele já vem preenchido.
-    // Sem lotes (Menu > Usar lotes desligado), conta sempre sem lote.
-    if (!_api.useLots) {
+    // Sem lotes (opção "Usar lotes" desligada para a empresa), conta sempre sem lote.
+    if (!AccessService.instance.useLots) {
       _lotId = null;
     } else if (_lotId == null || !p.lots.any((l) => l.id == _lotId)) {
       _lotId = p.lots.length == 1 ? p.lots.first.id : null;
@@ -792,7 +793,7 @@ class _ProdutoPageState extends State<ProdutoPage> {
                 ],
               ),
               const SizedBox(height: 4),
-              if (_api.useLots) ...[
+              if (AccessService.instance.useLots) ...[
                 DropdownButtonFormField<String?>(
                   key: ValueKey('lot-$_lotId-${p.lots.length}'),
                   isExpanded: true,

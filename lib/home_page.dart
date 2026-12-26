@@ -60,19 +60,6 @@ class _HomePageState extends State<HomePage> {
     if (changed == true && mounted && !_api.isLoggedIn) _logout();
   }
 
-  /// Menu > Usar lotes: liga/desliga o campo Lote (vale para este aparelho).
-  Future<void> _toggleLots() async {
-    final on = !_api.useLots;
-    final messenger = ScaffoldMessenger.of(context);
-    await _api.setUseLots(on);
-    if (!mounted) return;
-    setState(() {});
-    messenger.showSnackBar(SnackBar(
-        content: Text(on
-            ? 'Lotes ligados: o campo Lote aparece na contagem.'
-            : 'Lotes desligados: a contagem é feita sem lote.')));
-  }
-
   Future<void> _openLocations() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const LocationsPage()),
@@ -353,17 +340,12 @@ class _HomePageState extends State<HomePage> {
             onSelected: (v) {
               if (v == 'logout') _logout();
               if (v == 'access') _openAccess();
-              if (v == 'lots') _toggleLots();
             },
             itemBuilder: (_) => [
               PopupMenuItem(
                 enabled: false,
                 child: Text(_api.userName ?? ''),
               ),
-              CheckedPopupMenuItem(
-                  value: 'lots',
-                  checked: _api.useLots,
-                  child: const Text('Usar lotes')),
               const PopupMenuItem(
                   value: 'access', child: Text('Configurar acesso')),
               const PopupMenuItem(value: 'logout', child: Text('Sair')),
