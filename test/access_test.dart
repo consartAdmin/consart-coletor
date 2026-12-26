@@ -2,6 +2,7 @@ import 'package:consart_coletor/access_page.dart';
 import 'package:consart_coletor/access_service.dart';
 import 'package:consart_coletor/api_service.dart';
 import 'package:consart_coletor/login_page.dart';
+import 'package:consart_coletor/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -68,5 +69,30 @@ void main() {
     expect(a.released, isFalse);
     a.key = null;
     a.apps = null;
+  });
+
+  testWidgets('without a key the app opens on the key screen only',
+      (tester) async {
+    // Even an old install that still has an ERP session must not open.
+    ApiService.instance.token = 'abc';
+    await tester.pumpWidget(const ColetorApp());
+    expect(find.byType(AccessPage), findsOneWidget);
+    expect(find.byType(LoginPage), findsNothing);
+    expect(find.byType(BackButton), findsNothing);
+    expect(find.text('Sem chave: informar o endereço do ERP'), findsNothing);
+    expect(find.text('Sem chave configurada'), findsNothing);
+    expect(find.textContaining('https://'), findsNothing);
+    ApiService.instance.token = null;
+  });
+
+  testWidgets('removing or losing the key goes back to the key screen',
+      (tester) async {
+    AccessService.instance.key = 'app_00000000000191_${'a' * 40}';
+    await tester.pumpWidget(const ColetorApp());
+    expect(find.byType(LoginPage), findsOneWidget);
+    await AccessService.instance.clear();
+    await tester.pumpAndSettle();
+    expect(find.byType(AccessPage), findsOneWidget);
+    expect(find.byType(LoginPage), findsNothing);
   });
 }

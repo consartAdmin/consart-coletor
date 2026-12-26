@@ -91,9 +91,7 @@ class _LoginPageState extends State<LoginPage> {
                         style: theme.textTheme.bodyMedium),
                     const SizedBox(height: 32),
                     Text(
-                      _access.hasKey
-                          ? 'Conectado a ${_access.companyName ?? ''}'
-                          : _api.serverUrl,
+                      'Conectado a ${_access.companyName ?? ''}',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall,
                     ),
