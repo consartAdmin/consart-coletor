@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 
 import 'access_service.dart';
 import 'api_service.dart';
+import 'home_page.dart';
+import 'login_page.dart';
 import 'scanner_page.dart';
 
-/// Configurar acesso: chave de aplicativo da Consart (ou, sem chave, o endereço
-/// do ERP à mão). Devolve true (Navigator.pop) se o acesso mudou.
+/// Configurar acesso: chave de aplicativo da Consart. Devolve true
+/// (Navigator.pop) se o acesso mudou.
+///
+/// [required]: primeira tela do app quando não há chave. Sem voltar; com a
+/// chave aceita, segue para o login.
 class AccessPage extends StatefulWidget {
-  const AccessPage({super.key});
+  const AccessPage({super.key, this.required = false});
+
+  final bool required;
 
   @override
   State<AccessPage> createState() => _AccessPageState();
@@ -17,7 +24,6 @@ class _AccessPageState extends State<AccessPage> {
   final _access = AccessService.instance;
   final _api = ApiService.instance;
   final _key = TextEditingController();
-  late final _server = TextEditingController(text: _api.serverUrl);
   bool _loading = false;
   bool _changed = false;
   String? _error;
@@ -25,7 +31,6 @@ class _AccessPageState extends State<AccessPage> {
   @override
   void dispose() {
     _key.dispose();
-    _server.dispose();
     super.dispose();
   }
 
@@ -39,7 +44,15 @@ class _AccessPageState extends State<AccessPage> {
       _changed = true;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
-      Navigator.of(context).pop(true);
+      if (widget.required) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+              builder: (_) =>
+                  _api.isLoggedIn ? const HomePage() : const LoginPage()),
+        );
+      } else {
+        Navigator.of(context).pop(true);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -78,19 +91,11 @@ class _AccessPageState extends State<AccessPage> {
       ),
     );
     if (ok != true) return;
-    await _run(() async {
-      await _access.clear();
-      await _api.logout();
-    }, 'Chave removida.');
+    // Sem chave o app não abre: a tela inicial (ColetorApp) volta para a
+    // tela da chave assim que ela é removida.
+    await _api.logout();
+    await _access.clear();
   }
-
-  Future<void> _saveServer() => _run(() async {
-        if (ApiService.normalizeServer(_server.text).isEmpty) {
-          throw ApiException('Informe o endereço do ERP.');
-        }
-        await _access.clear();
-        await _api.setServer(_server.text);
-      }, 'Endereço salvo.');
 
   @override
   Widget build(BuildContext context) {
@@ -98,31 +103,33 @@ class _AccessPageState extends State<AccessPage> {
     return Scaffold(
         appBar: AppBar(
           title: const Text('Configurar acesso'),
-          leading: BackButton(
-              onPressed: () => Navigator.of(context).pop(_changed)),
+          automaticallyImplyLeading: false,
+          leading: widget.required
+              ? null
+              : BackButton(
+                  onPressed: () => Navigator.of(context).pop(_changed)),
         ),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Card(
-              child: ListTile(
-                leading: Icon(
-                    _access.hasKey ? Icons.verified_outlined : Icons.dns_outlined,
-                    color: theme.colorScheme.primary),
-                title: Text(_access.hasKey
-                    ? 'Conectado a ${_access.companyName ?? ''}'
-                    : 'Sem chave configurada'),
-                subtitle: Text([
-                  if (_access.keyLabel?.isNotEmpty == true) _access.keyLabel!,
-                  _api.serverUrl,
-                ].join('\n')),
+            // Cliente não vê nem digita endereço: só a chave da Consart.
+            if (_access.hasKey) ...[
+              Card(
+                child: ListTile(
+                  leading: Icon(Icons.verified_outlined,
+                      color: theme.colorScheme.primary),
+                  title: Text('Conectado a ${_access.companyName ?? ''}'),
+                  subtitle: _access.keyLabel?.isNotEmpty == true
+                      ? Text(_access.keyLabel!)
+                      : null,
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
+            ],
             Text('Chave do aplicativo', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-                'Peça a chave à Consart. Cole aqui ou leia o QR Code. O login do ERP continua sendo pedido.',
+                'Peça a chave à Consart. Cole aqui ou leia o QR Code. Depois o login do ERP é pedido.',
                 style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             TextField(
@@ -170,32 +177,6 @@ class _AccessPageState extends State<AccessPage> {
                 label: const Text('Remover chave deste aparelho'),
               ),
             ],
-            const SizedBox(height: 16),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text('Sem chave: informar o endereço do ERP',
-                  style: theme.textTheme.bodyMedium),
-              children: [
-                TextField(
-                  controller: _server,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Endereço do ERP',
-                    hintText: 'https://erp.consart.com.br/empresa',
-                    prefixIcon: Icon(Icons.dns_outlined),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton(
-                    onPressed: _loading ? null : _saveServer,
-                    child: const Text('Salvar endereço'),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
     );

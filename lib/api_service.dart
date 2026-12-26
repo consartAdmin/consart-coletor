@@ -115,7 +115,7 @@ class ApiService {
     } on TimeoutException {
       throw ApiException('Servidor não respondeu. Verifique a conexão.');
     } catch (_) {
-      throw ApiException('Sem conexão com o servidor ($serverUrl).');
+      throw ApiException('Sem conexão com o ERP. Verifique a internet.');
     }
 
     Map<String, dynamic> json = {};
