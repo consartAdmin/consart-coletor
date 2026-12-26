@@ -63,6 +63,15 @@ class AccessService extends ChangeNotifier {
     return modules is Map && modules[module] == true;
   }
 
+  /// Empresa trabalha com lotes (opção "Usar lotes" do Coletor na aba
+  /// Aplicativos da Consart). Ligado por padrão: só um false explícito desliga.
+  /// Desligado, o app esconde o campo Lote e conta sem lote.
+  bool get useLots {
+    if (!hasKey || apps == null) return true;
+    final modules = _mine?['modules'];
+    return !(modules is Map && modules['lotes'] == false);
+  }
+
   Future<void> _saveApps(Map<String, dynamic>? value) async {
     apps = value;
     final p = await SharedPreferences.getInstance();

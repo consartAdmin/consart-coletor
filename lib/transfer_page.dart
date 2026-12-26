@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'access_service.dart';
 import 'api_service.dart';
 import 'models.dart';
 import 'scanner_page.dart';
@@ -166,7 +167,11 @@ class _TransferPageState extends State<TransferPage> {
       return;
     }
     if (row == null) {
-      _snack('Escolha o lote / saldo de origem.', error: true);
+      _snack(
+          AccessService.instance.useLots
+              ? 'Escolha o lote / saldo de origem.'
+              : 'Escolha o saldo de origem.',
+          error: true);
       return;
     }
     if (qty <= 0) {
@@ -198,7 +203,7 @@ class _TransferPageState extends State<TransferPage> {
       );
       if (!mounted) return;
       final done =
-          '${formatQty(qty)} un. de ${_prod!.productCode}${row.lotCode.isNotEmpty ? ' (lote ${row.lotCode})' : ''}: $text';
+          '${formatQty(qty)} un. de ${_prod!.productCode}${AccessService.instance.useLots && row.lotCode.isNotEmpty ? ' (lote ${row.lotCode})' : ''}: $text';
       setState(() {
         _lastResult = done;
         // pronto para o próximo produto do mesmo local de origem
@@ -329,7 +334,10 @@ class _TransferPageState extends State<TransferPage> {
                                 ? null
                                 : '✓ ${_prod!.productCode} · ${_prod!.description} — $where: ${formatQty(total)} un.',
                             ok: total > 0),
-                    Text('3. Lote / saldo de origem',
+                    Text(
+                        AccessService.instance.useLots
+                            ? '3. Lote / saldo de origem'
+                            : '3. Saldo de origem',
                         style: theme.textTheme.titleSmall),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
@@ -343,7 +351,9 @@ class _TransferPageState extends State<TransferPage> {
                           .map((r) => DropdownMenuItem(
                                 value: r.id,
                                 child: Text(
-                                    r.describe(withLocation: _originPlace == null),
+                                    r.describe(
+                                        withLocation: _originPlace == null,
+                                        withLot: AccessService.instance.useLots),
                                     overflow: TextOverflow.ellipsis),
                               ))
                           .toList(),

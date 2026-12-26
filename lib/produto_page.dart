@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'access_service.dart';
 import 'api_service.dart';
 import 'models.dart';
 import 'scanner_page.dart';
@@ -149,7 +150,10 @@ class _ProdutoPageState extends State<ProdutoPage> {
             : (std.isNotEmpty ? std.first.id : p.units.first.id));
     // Mantém o lote escolhido se ainda existe; se o produto tem um lote só,
     // ele já vem preenchido.
-    if (_lotId == null || !p.lots.any((l) => l.id == _lotId)) {
+    // Sem lotes (opção "Usar lotes" desligada para a empresa), conta sempre sem lote.
+    if (!AccessService.instance.useLots) {
+      _lotId = null;
+    } else if (_lotId == null || !p.lots.any((l) => l.id == _lotId)) {
       _lotId = p.lots.length == 1 ? p.lots.first.id : null;
     }
   }
@@ -789,35 +793,37 @@ class _ProdutoPageState extends State<ProdutoPage> {
                 ],
               ),
               const SizedBox(height: 4),
-              DropdownButtonFormField<String?>(
-                key: ValueKey('lot-$_lotId-${p.lots.length}'),
-                isExpanded: true,
-                initialValue: _lotId,
-                decoration: const InputDecoration(labelText: 'Lote'),
-                items: [
-                  DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text(
-                        p.lots.isEmpty ? 'Sem lote encontrado' : 'Sem lote'),
-                  ),
-                  ...p.lots.map((l) => DropdownMenuItem<String?>(
-                        value: l.id,
-                        child: Text(l.label, overflow: TextOverflow.ellipsis),
-                      )),
-                ],
-                onChanged: (v) {
-                  setState(() => _lotId = v);
-                  _refreshLocBalance();
-                },
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _createLot,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Criar lote para este produto'),
+              if (AccessService.instance.useLots) ...[
+                DropdownButtonFormField<String?>(
+                  key: ValueKey('lot-$_lotId-${p.lots.length}'),
+                  isExpanded: true,
+                  initialValue: _lotId,
+                  decoration: const InputDecoration(labelText: 'Lote'),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(
+                          p.lots.isEmpty ? 'Sem lote encontrado' : 'Sem lote'),
+                    ),
+                    ...p.lots.map((l) => DropdownMenuItem<String?>(
+                          value: l.id,
+                          child: Text(l.label, overflow: TextOverflow.ellipsis),
+                        )),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _lotId = v);
+                    _refreshLocBalance();
+                  },
                 ),
-              ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _createLot,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Criar lote para este produto'),
+                  ),
+                ),
+              ],
               const Divider(height: 32),
 
               // Quantidade

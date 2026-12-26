@@ -359,10 +359,10 @@ class StockLocationRow {
     return '${e.substring(8, 10)}/${e.substring(5, 7)}/${e.substring(0, 4)}';
   }
 
-  String describe({bool withLocation = true}) => [
+  String describe({bool withLocation = true, bool withLot = true}) => [
         if (withLocation && locationLabel.isNotEmpty) locationLabel,
         if (gradeName.isNotEmpty) 'Grade $gradeName',
-        lotCode.isNotEmpty ? 'Lote $lotCode' : 'Sem lote',
+        if (withLot) lotCode.isNotEmpty ? 'Lote $lotCode' : 'Sem lote',
         if (expiresBR.isNotEmpty) 'vence $expiresBR',
         '${formatQty(qty)} un.',
       ].join(' · ');
