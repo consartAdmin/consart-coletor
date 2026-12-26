@@ -25,11 +25,16 @@ class ApiService {
   static const _kToken = 'token';
   static const _kUserName = 'user_name';
   static const _kInventory = 'inventory_id';
+  static const _kUseLots = 'use_lots';
 
   String serverUrl = '';
   String? token;
   String? userName;
   String? lastInventoryId;
+
+  /// Trabalhar com lotes (Menu > Usar lotes). Desligado, o app esconde o
+  /// campo Lote na contagem e na transferência e conta sem lote.
+  bool useLots = true;
 
   bool get isLoggedIn => token != null && token!.isNotEmpty;
 
@@ -39,6 +44,13 @@ class ApiService {
     token = p.getString(_kToken);
     userName = p.getString(_kUserName);
     lastInventoryId = p.getString(_kInventory);
+    useLots = p.getBool(_kUseLots) ?? true;
+  }
+
+  Future<void> setUseLots(bool value) async {
+    useLots = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(_kUseLots, value);
   }
 
   Future<void> rememberInventory(String? id) async {
